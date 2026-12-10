@@ -132,6 +132,12 @@ static void user_draw_mdi_button( HDC hdc, enum NONCLIENT_BUTTON_TYPE type, RECT
     DrawFrameControl( hdc, &rect, DFC_CAPTION, flags );
 }
 
+/* Default handler: do nothing, so that win32u draws the classic caption. */
+BOOL WINAPI USER_NonClientCaptionDraw( HWND hwnd, HDC hdc, RECT rect, BOOL active )
+{
+    return FALSE;
+}
+
 void WINAPI USER_NonClientButtonDraw( HWND hwnd, HDC hdc, enum NONCLIENT_BUTTON_TYPE type,
                                       RECT rect, BOOL down, BOOL grayed )
 {

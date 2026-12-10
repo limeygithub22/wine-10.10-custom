@@ -89,3 +89,28 @@ void WINAPI UXTHEME_NonClientButtonDraw(HWND hwnd, HDC hdc, enum NONCLIENT_BUTTO
 
     CloseThemeData(theme);
 }
+
+/* Draw the caption bar with the active visual style. Returns TRUE if the theme drew it. */
+BOOL WINAPI UXTHEME_NonClientCaptionDraw( HWND hwnd, HDC hdc, RECT rect, BOOL active )
+{
+    static const WCHAR class_window[] = {'W','i','n','d','o','w',0};
+    DWORD ex_style;
+    HTHEME theme;
+    HRESULT hr;
+    int part, state;
+
+    if (!IsThemeActive()) return FALSE;
+
+    theme = OpenThemeDataForDpi( NULL, class_window, GetDpiForWindow( hwnd ));
+    if (!theme) return FALSE;
+
+    ex_style = GetWindowLongW( hwnd, GWL_EXSTYLE );
+    part = (ex_style & WS_EX_TOOLWINDOW) ? WP_SMALLCAPTION : WP_CAPTION;
+    state = active ? FS_ACTIVE : FS_INACTIVE;
+
+    /* The style images are transparent, so paint the caption color first. */
+    FillRect( hdc, &rect, GetSysColorBrush( active ? COLOR_ACTIVECAPTION : COLOR_INACTIVECAPTION ));
+    hr = DrawThemeBackground( theme, hdc, part, state, &rect, NULL );
+    CloseThemeData( theme );
+    return !hr;
+}

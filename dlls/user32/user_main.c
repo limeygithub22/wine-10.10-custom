@@ -51,6 +51,13 @@ static NTSTATUS WINAPI User32DrawNonClientButton( void *args, ULONG size )
     return STATUS_SUCCESS;
 }
 
+static NTSTATUS WINAPI User32DrawNonClientCaption( void *args, ULONG size )
+{
+    const struct draw_non_client_caption_params *params = args;
+    BOOL ret = user_api->pNonClientCaptionDraw( params->hwnd, params->hdc, params->rect, params->active );
+    return NtCallbackReturn( &ret, sizeof(ret), STATUS_SUCCESS );
+}
+
 static NTSTATUS WINAPI User32DrawScrollBar( void *args, ULONG size )
 {
     const struct draw_scroll_bar_params *params = args;
@@ -217,6 +224,7 @@ static KERNEL_CALLBACK_PROC kernel_callback_table[NtUserCallCount] =
     User32DragDropDrag,
     User32DragDropDrop,
     User32DragDropPost,
+    User32DrawNonClientCaption,
 };
 
 

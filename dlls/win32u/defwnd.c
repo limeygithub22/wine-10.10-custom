@@ -1534,6 +1534,23 @@ static void draw_min_button( HWND hwnd, HDC hdc, BOOL down, BOOL grayed )
     draw_frame_caption( hdc, &rect, flags );
 }
 
+/* Ask uxtheme to draw the caption bar with the active visual style. */
+static BOOL draw_nc_caption_theme( HWND hwnd, HDC hdc, const RECT *rect, BOOL active )
+{
+    struct draw_non_client_caption_params params;
+    void *ret_ptr;
+    ULONG ret_len;
+
+    params.hwnd = hwnd;
+    params.hdc = hdc;
+    params.rect = *rect;
+    params.active = active;
+    if (KeUserModeCallback( NtUserDrawNonClientCaption, &params, sizeof(params), &ret_ptr, &ret_len ))
+        return FALSE;
+    if (ret_len != sizeof(BOOL)) return FALSE;
+    return *(BOOL *)ret_ptr;
+}
+
 static void draw_nc_caption( HDC hdc, RECT *rect, HWND hwnd, DWORD  style,
                              DWORD  ex_style, BOOL active )
 {
@@ -1542,19 +1559,28 @@ static void draw_nc_caption( HDC hdc, RECT *rect, HWND hwnd, DWORD  style,
     HPEN prev_pen;
     HMENU sys_menu;
     BOOL gradient = FALSE;
+    BOOL themed;
     UINT pen_color = COLOR_3DFACE;
     int len;
 
-    if ((ex_style & (WS_EX_STATICEDGE|WS_EX_CLIENTEDGE|WS_EX_DLGMODALFRAME)) == WS_EX_STATICEDGE)
-        pen_color = COLOR_WINDOWFRAME;
-    prev_pen = NtGdiSelectPen( hdc, get_sys_color_pen( pen_color ));
-    NtGdiMoveTo( hdc, r.left, r.bottom - 1, NULL );
-    NtGdiLineTo( hdc, r.right, r.bottom - 1 );
-    NtGdiSelectPen( hdc, prev_pen );
+    themed = draw_nc_caption_theme( hwnd, hdc, &r, active );
+
+    if (!themed)
+    {
+        if ((ex_style & (WS_EX_STATICEDGE|WS_EX_CLIENTEDGE|WS_EX_DLGMODALFRAME)) == WS_EX_STATICEDGE)
+            pen_color = COLOR_WINDOWFRAME;
+        prev_pen = NtGdiSelectPen( hdc, get_sys_color_pen( pen_color ));
+        NtGdiMoveTo( hdc, r.left, r.bottom - 1, NULL );
+        NtGdiLineTo( hdc, r.right, r.bottom - 1 );
+        NtGdiSelectPen( hdc, prev_pen );
+    }
     r.bottom--;
 
-    NtUserSystemParametersInfo( SPI_GETGRADIENTCAPTIONS, 0, &gradient, 0 );
-    draw_caption_bar( hdc, &r, style, active, gradient );
+    if (!themed)
+    {
+        NtUserSystemParametersInfo( SPI_GETGRADIENTCAPTIONS, 0, &gradient, 0 );
+        draw_caption_bar( hdc, &r, style, active, gradient );
+    }
 
     if ((style & WS_SYSMENU) && !(ex_style & WS_EX_TOOLWINDOW))
     {

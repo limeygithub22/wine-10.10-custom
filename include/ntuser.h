@@ -97,6 +97,7 @@ enum
     NtUserDragDropDrag,
     NtUserDragDropDrop,
     NtUserDragDropPost,
+    NtUserDrawNonClientCaption,
     NtUserCallCount
 };
 
@@ -583,6 +584,15 @@ struct draw_non_client_button_params
     RECT rect;
     BOOL down;
     BOOL grayed;
+};
+
+/* NtUserDrawNonClientCaption params */
+struct draw_non_client_caption_params
+{
+    HWND hwnd;
+    HDC hdc;
+    RECT rect;
+    BOOL active;
 };
 
 /* NtUserDrawScrollBar params */
