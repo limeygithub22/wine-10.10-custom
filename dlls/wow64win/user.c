@@ -1505,6 +1505,24 @@ static NTSTATUS WINAPI wow64_NtUserDragDropPost( void *arg, ULONG size )
     return dispatch_callback( NtUserDragDropPost, params32, size );
 }
 
+static NTSTATUS WINAPI wow64_NtUserDrawNonClientCaption( void *arg, ULONG size )
+{
+    struct draw_non_client_caption_params *params = arg;
+    struct
+    {
+        ULONG hwnd;
+        ULONG hdc;
+        RECT rect;
+        BOOL active;
+    } params32;
+
+    params32.hwnd = HandleToUlong( params->hwnd );
+    params32.hdc = HandleToUlong( params->hdc );
+    params32.rect = params->rect;
+    params32.active = params->active;
+    return dispatch_callback( NtUserDrawNonClientCaption, &params32, sizeof(params32) );
+}
+
 ntuser_callback user_callbacks[] =
 {
     /* user32 callbacks */
@@ -1533,6 +1551,7 @@ ntuser_callback user_callbacks[] =
     wow64_NtUserDragDropDrag,
     wow64_NtUserDragDropDrop,
     wow64_NtUserDragDropPost,
+    wow64_NtUserDrawNonClientCaption,
 };
 
 C_ASSERT( ARRAYSIZE(user_callbacks) == NtUserCallCount );

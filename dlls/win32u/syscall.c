@@ -84,6 +84,7 @@ static const char *usercall_names[NtUserCallCount] =
     "NtUserDragDropDrag",
     "NtUserDragDropDrop",
     "NtUserDragDropPost",
+    "NtUserDrawNonClientCaption",
 };
 
 static NTSTATUS init( void *args )
