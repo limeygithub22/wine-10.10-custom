@@ -47,11 +47,11 @@ jobs:
             --enable-archs=aarch64,i386,x86_64 \
             --disable-tests \
             --without-capi --without-coreaudio --without-cups --without-gphoto \
-            --without-osmesa --without-oss --without-pcap --without-pcsclite \
+            --without-oss --without-pcap --without-pcsclite \
             --without-sane --without-udev --without-usb --without-v4l2 \
             --without-wayland --without-ffmpeg \
             CFLAGS="-O2 -pipe -Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types" \
-            LDFLAGS="-s -Wl,--dynamic-linker=${ROOTFS_LD} -Wl,-rpath=${ROOTFS_LIB} -Wl,--sort-common,--as-needed"
+            LDFLAGS="-s -Wl,--sort-common,--as-needed"
 
       - name: Build
         run: make -C build -j"$(nproc)"
@@ -59,15 +59,24 @@ jobs:
       - name: Install
         run: make -C build install
 
-      - name: Strip and package
+      - name: Point the binaries at the Winlator rootfs
         run: |
-          find /tmp/wine_build -type f \( -name '*.so*' -o -perm -u+x \) -exec strip --strip-unneeded {} + 2>/dev/null || true
+          sudo apt-get install -y patchelf
+          find /tmp/wine_build -type f \( -name '*.so*' -o -perm -u+x \) | while read -r f; do
+            file -b "$f" | grep -q ELF || continue
+            patchelf --set-interpreter "${ROOTFS_LD}" --set-rpath "${ROOTFS_LIB}" "$f" 2>/dev/null || \
+              patchelf --set-rpath "${ROOTFS_LIB}" "$f" 2>/dev/null || true
+            strip --strip-unneeded "$f" 2>/dev/null || true
+          done
+
+      - name: Package
+        run: |
           cd /tmp/wine_build
-          tar -cJf /tmp/wine-10.10-custom-x86_64.tar.xz .
+          tar -cJf /tmp/wine-10.10-aarch64.tar.xz .
 
       - name: Upload the package
         uses: actions/upload-artifact@v4
         with:
-          name: wine-10.10-custom-x86_64
-          path: /tmp/wine-10.10-custom-x86_64.tar.xz
+          name: wine-10.10-aarch64
+          path: /tmp/wine-10.10-aarch64.tar.xz
           compression-level: 0
