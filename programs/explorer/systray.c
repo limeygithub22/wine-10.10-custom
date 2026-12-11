@@ -24,6 +24,8 @@
 #include <ntuser.h>
 #include <commctrl.h>
 #include <shellapi.h>
+#include <uxtheme.h>
+#include <vssym32.h>
 
 #include <wine/debug.h>
 #include <wine/list.h>
@@ -993,15 +995,36 @@ static void paint_taskbar_button( const DRAWITEMSTRUCT *dis )
     RECT rect;
     UINT flags = DC_TEXT;
     struct taskbar_button *win = find_taskbar_button( LongToHandle( dis->CtlID ));
+    HTHEME theme;
+    int state = (dis->itemState & ODS_SELECTED) ? PBS_PRESSED : PBS_NORMAL;
 
     if (!win) return;
     GetClientRect( dis->hwndItem, &rect );
-    DrawFrameControl( dis->hDC, &rect, DFC_BUTTON, DFCS_BUTTONPUSH | DFCS_ADJUSTRECT |
-                      ((dis->itemState & ODS_SELECTED) ? DFCS_PUSHED : 0 ));
+    theme = OpenThemeData( dis->hwndItem, L"Button" );
+    if (theme)
+    {
+        DrawThemeBackground( theme, dis->hDC, BP_PUSHBUTTON, state, &rect, NULL );
+    }
+    else
+    {
+        DrawFrameControl( dis->hDC, &rect, DFC_BUTTON, DFCS_BUTTONPUSH | DFCS_ADJUSTRECT |
+                          ((dis->itemState & ODS_SELECTED) ? DFCS_PUSHED : 0 ));
+    }
     if (win->hwnd)
     {
+        WCHAR title[256];
         flags |= win->active ? DC_ACTIVE : DC_INBUTTON;
-        DrawCaptionTempW( win->hwnd, dis->hDC, &rect, 0, 0, NULL, flags );
+        GetWindowTextW( win->hwnd, title, 256 );
+        if (theme)
+        {
+            RECT tr = rect;
+            DrawThemeText( theme, dis->hDC, BP_PUSHBUTTON, state, title, -1,
+                           DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, 0, &tr );
+        }
+        else
+        {
+            DrawCaptionTempW( win->hwnd, dis->hDC, &rect, 0, 0, NULL, flags );
+        }
     }
     else /* start button */
     {
@@ -1011,9 +1034,17 @@ static void paint_taskbar_button( const DRAWITEMSTRUCT *dis )
         point.y = (rect.bottom + rect.top - 16) / 2;
         DrawIconEx( dis->hDC, point.x, point.y, start_icon, 16, 16, 0, 0, DI_NORMAL );
         rect.left = point.x + 16;
-
-        DrawCaptionTempW( 0, dis->hDC, &rect, 0, 0, start_label, flags | DC_INBUTTON );
+        if (theme)
+        {
+            DrawThemeText( theme, dis->hDC, BP_PUSHBUTTON, state, start_label, -1,
+                           DT_LEFT | DT_VCENTER | DT_SINGLELINE, 0, &rect );
+        }
+        else
+        {
+            DrawCaptionTempW( 0, dis->hDC, &rect, 0, 0, start_label, flags | DC_INBUTTON );
+        }
     }
+    if (theme) CloseThemeData( theme );
 }
 
 static void click_taskbar_button( HWND button )
@@ -1113,6 +1144,24 @@ static LRESULT WINAPI shell_traywnd_proc( HWND hwnd, UINT msg, WPARAM wparam, LP
     {
     case WM_COPYDATA:
         return handle_incoming((HWND)wparam, (COPYDATASTRUCT *)lparam);
+
+    case WM_ERASEBKGND:
+        if (enable_taskbar)
+        {
+            HTHEME theme = OpenThemeData( hwnd, L"Taskbar" );
+            RECT rc;
+            if (theme)
+            {
+                GetClientRect( hwnd, &rc );
+                if (SUCCEEDED( DrawThemeBackground( theme, (HDC)wparam, TBP_BACKGROUNDBOTTOM, 0, &rc, NULL ) ))
+                {
+                    CloseThemeData( theme );
+                    return TRUE;
+                }
+                CloseThemeData( theme );
+            }
+        }
+        break;
 
     case WM_DISPLAYCHANGE:
         if (!show_systray) do_hide_systray();
