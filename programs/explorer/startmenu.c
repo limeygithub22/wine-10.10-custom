@@ -582,8 +582,11 @@ static BOOL panel_registered = FALSE;
 
 static int hover_item = -1;
 static int hover_footer = 0; /* 0 none, 1 logoff, 2 shutdown */
+static int pressed_footer = 0; /* 0 none, 1 logoff, 2 shutdown */
 static RECT rc_logoff, rc_shutdown;
 static TRACKMOUSEEVENT tme_panel;
+static HBITMAP bmp_logoff_icon = NULL;
+static HBITMAP bmp_shutdown_icon = NULL;
 
 static void panel_add_item(const WCHAR* label, HBITMAP icon, int type,
                            struct menu_item* mi, int cmd)
@@ -610,12 +613,21 @@ static void panel_clear_items(void)
     panel_item_cap = 0;
     hover_item = -1;
     hover_footer = 0;
+    pressed_footer = 0;
 }
 
 static HBITMAP panel_icon_from_shell32(int index)
 {
     HICON hicon = NULL;
     ExtractIconExA("shell32.dll", index, NULL, &hicon, 1);
+    if (!hicon) return NULL;
+    return icon_to_bitmap(hicon);
+}
+
+static HBITMAP panel_icon_resource(int resId)
+{
+    HICON hicon = NULL;
+    ExtractIconExA("shell32.dll", resId, NULL, &hicon, 1);
     if (!hicon) return NULL;
     return icon_to_bitmap(hicon);
 }
@@ -664,56 +676,70 @@ static void panel_paint(HWND hwnd)
 
     HTHEME theme = OpenThemeData(hwnd, L"STARTPANEL");
 
+    /* header (user pane) */
     RECT hr = {0, 0, panel_width, header_h};
     if (theme) DrawThemeBackground(theme, hdc, SPP_USERPANE, 0, &hr, NULL);
     else { HBRUSH b=CreateSolidBrush(RGB(0,50,150)); FillRect(hdc,&hr,b); DeleteObject(b); }
 
+    /* user picture */
+    RECT picr = {8, 4, 8+48, 4+48};
+    if (theme) DrawThemeBackground(theme, hdc, SPP_USERPICTURE, 0, &picr, NULL);
+
+    /* left list */
     RECT lr = {0, header_h, panel_left_w, panel_height - footer_h};
     if (theme) DrawThemeBackground(theme, hdc, SPP_PROGLIST, 0, &lr, NULL);
     else { HBRUSH b=CreateSolidBrush(RGB(240,240,240)); FillRect(hdc,&lr,b); DeleteObject(b); }
 
+    /* right list */
     RECT rr = {panel_left_w, header_h, panel_width, panel_height - footer_h};
     if (theme) DrawThemeBackground(theme, hdc, SPP_PLACESLIST, 0, &rr, NULL);
     else { HBRUSH b=CreateSolidBrush(RGB(230,235,245)); FillRect(hdc,&rr,b); DeleteObject(b); }
 
+    /* vertical separator */
     RECT vr = {panel_left_w - 2, header_h, panel_left_w + 2, panel_height - footer_h};
     if (theme) DrawThemeBackground(theme, hdc, SPP_PLACESLISTSEPARATOR, 0, &vr, NULL);
 
+    /* footer */
     RECT fr = {0, panel_height - footer_h, panel_width, panel_height};
     if (theme) DrawThemeBackground(theme, hdc, SPP_LOGOFF, 0, &fr, NULL);
     else { HBRUSH b=CreateSolidBrush(RGB(40,80,180)); FillRect(hdc,&fr,b); DeleteObject(b); }
 
     SetBkMode(hdc, TRANSPARENT);
 
+    /* username */
     WCHAR username[256];
     DWORD un = 256;
     GetUserNameW(username, &un);
+    COLORREF userColor = RGB(255,255,255);
+    if (theme)
+    {
+        COLORREF c;
+        if (SUCCEEDED(GetThemeColor(theme, SPP_USERPANE, 0, TMT_TEXTCOLOR, &c)))
+            userColor = c;
+    }
     HFONT hfont = CreateFontW(16,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
                               OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
                               DEFAULT_PITCH|FF_SWISS, L"Tahoma");
-    SelectObject(hdc, hfont);
-    SetTextColor(hdc, RGB(255,255,255));
-    RECT htr = {12, 4, panel_width-12, header_h-4};
+    HFONT oldFont = SelectObject(hdc, hfont);
+    SetTextColor(hdc, userColor);
+    RECT htr = {60, 4, panel_width-12, header_h-4};
     DrawTextW(hdc, username, -1, &htr, DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+    SelectObject(hdc, oldFont);
     DeleteObject(hfont);
 
+    /* items */
     int i;
     for (i = 0; i < panel_item_count; i++)
     {
         RECT r = panel_items[i].rect;
-        if (i == hover_item && theme)
+        if (i == hover_item)
         {
-            DrawThemeBackground(theme, hdc, SPP_OPENBOX, SPOB_HOT, &r, NULL);
-        }
-        else if (i == hover_item)
-        {
-            HBRUSH hb = CreateSolidBrush(RGB(180,200,240));
-            FillRect(hdc, &r, hb);
-            DeleteObject(hb);
+            if (theme) DrawThemeBackground(theme, hdc, SPP_OPENBOX, SPOB_HOT, &r, NULL);
+            else { HBRUSH hb = CreateSolidBrush(RGB(180,200,240)); FillRect(hdc, &r, hb); DeleteObject(hb); }
         }
         if (panel_items[i].type == 1 && theme)
         {
-            RECT sr = {r.left, r.top - 6, r.right, r.top - 2};
+            RECT sr = {r.left, r.top - 4, r.right, r.top};
             DrawThemeBackground(theme, hdc, SPP_PROGLISTSEPARATOR, 0, &sr, NULL);
         }
         if (panel_items[i].icon)
@@ -721,40 +747,92 @@ static void panel_paint(HWND hwnd)
             HDC md = CreateCompatibleDC(hdc);
             SelectObject(md, panel_items[i].icon);
             BITMAP bm; GetObjectW(panel_items[i].icon, sizeof(bm), &bm);
-            BitBlt(hdc, r.left+4, r.top+3, min(16,bm.bmWidth), min(16,bm.bmHeight), md, 0,0, SRCCOPY);
+            int iw = min(16, bm.bmWidth);
+            int ih = min(16, bm.bmHeight);
+            BitBlt(hdc, r.left+4, r.top+(22-ih)/2, iw, ih, md, 0,0, SRCCOPY);
             DeleteDC(md);
         }
-        RECT tr = r; tr.left += 26;
+        if (panel_items[i].type == 1 && theme)
+        {
+            int arrowState = (i == hover_item) ? SPS_HOT : SPS_NORMAL;
+            RECT ar = {r.right - 16, r.top + 4, r.right - 2, r.bottom - 4};
+            DrawThemeBackground(theme, hdc, SPP_MOREPROGRAMSARROW, arrowState, &ar, NULL);
+        }
+        RECT tr = r; tr.left += 26; tr.right -= 20;
         SetTextColor(hdc, RGB(0,0,0));
         HFONT f = CreateFontW(11,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
                               OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
                               DEFAULT_PITCH|FF_SWISS, L"Tahoma");
-        SelectObject(hdc, f);
+        HFONT of = SelectObject(hdc, f);
         DrawTextW(hdc, panel_items[i].label, -1, &tr, DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+        SelectObject(hdc, of);
         DeleteObject(f);
     }
 
-    SetTextColor(hdc, RGB(255,255,255));
-    HFONT f2 = CreateFontW(12,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
-                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
-                           DEFAULT_PITCH|FF_SWISS, L"Tahoma");
-    SelectObject(hdc, f2);
+    /* footer button rects */
     rc_logoff.left = 8; rc_logoff.top = panel_height - footer_h + 6;
     rc_logoff.right = 120; rc_logoff.bottom = panel_height - 6;
     rc_shutdown.right = panel_width - 8; rc_shutdown.top = panel_height - footer_h + 6;
     rc_shutdown.left = panel_width - 120; rc_shutdown.bottom = panel_height - 6;
 
+    int stLogoff = (pressed_footer==1) ? SPLS_PRESSED : ((hover_footer==1) ? SPLS_HOT : SPLS_NORMAL);
+    int stShutdown = (pressed_footer==2) ? SPLS_PRESSED : ((hover_footer==2) ? SPLS_HOT : SPLS_NORMAL);
+
     if (theme)
     {
-        DrawThemeBackground(theme, hdc, SPP_LOGOFFBUTTONS,
-            (hover_footer==1)?SPLS_HOT:SPLS_NORMAL, &rc_logoff, NULL);
-        DrawThemeBackground(theme, hdc, SPP_LOGOFFBUTTONS,
-            (hover_footer==2)?SPLS_HOT:SPLS_NORMAL, &rc_shutdown, NULL);
+        DrawThemeBackground(theme, hdc, SPP_LOGOFFBUTTONS, stLogoff, &rc_logoff, NULL);
+        DrawThemeBackground(theme, hdc, SPP_LOGOFFBUTTONS, stShutdown, &rc_shutdown, NULL);
     }
-    RECT lr2 = rc_logoff; InflateRect(&lr2, -6, -2);
-    DrawTextW(hdc, L"Log Off", -1, &lr2, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
-    RECT sr2 = rc_shutdown; InflateRect(&sr2, -6, -2);
-    DrawTextW(hdc, L"Shut Down", -1, &sr2, DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+    else
+    {
+        HBRUSH hb;
+        hb = CreateSolidBrush((hover_footer==1||pressed_footer==1)?RGB(100,140,220):RGB(60,100,200));
+        FillRect(hdc, &rc_logoff, hb); DeleteObject(hb);
+        hb = CreateSolidBrush((hover_footer==2||pressed_footer==2)?RGB(100,140,220):RGB(60,100,200));
+        FillRect(hdc, &rc_shutdown, hb); DeleteObject(hb);
+    }
+
+    /* footer icons */
+    if (bmp_logoff_icon)
+    {
+        HDC md = CreateCompatibleDC(hdc);
+        SelectObject(md, bmp_logoff_icon);
+        BITMAP bm; GetObjectW(bmp_logoff_icon, sizeof(bm), &bm);
+        int iy = rc_logoff.top + (rc_logoff.bottom - rc_logoff.top - 20) / 2;
+        StretchBlt(hdc, rc_logoff.left + 6, iy, 20, 20, md, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
+        DeleteDC(md);
+    }
+    if (bmp_shutdown_icon)
+    {
+        HDC md = CreateCompatibleDC(hdc);
+        SelectObject(md, bmp_shutdown_icon);
+        BITMAP bm; GetObjectW(bmp_shutdown_icon, sizeof(bm), &bm);
+        int iy = rc_shutdown.top + (rc_shutdown.bottom - rc_shutdown.top - 20) / 2;
+        StretchBlt(hdc, rc_shutdown.right - 26, iy, 20, 20, md, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
+        DeleteDC(md);
+    }
+
+    /* footer text */
+    HFONT f2 = CreateFontW(12,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
+                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
+                           DEFAULT_PITCH|FF_SWISS, L"Tahoma");
+    HFONT of2 = SelectObject(hdc, f2);
+    RECT lr2 = rc_logoff; lr2.left += 30;
+    RECT sr2 = rc_shutdown; sr2.right -= 30;
+    if (theme)
+    {
+        DrawThemeText(theme, hdc, SPP_LOGOFFBUTTONS, stLogoff, L"Log Off", -1,
+                      DT_LEFT|DT_VCENTER|DT_SINGLELINE, 0, &lr2);
+        DrawThemeText(theme, hdc, SPP_LOGOFFBUTTONS, stShutdown, L"Shut Down", -1,
+                      DT_RIGHT|DT_VCENTER|DT_SINGLELINE, 0, &sr2);
+    }
+    else
+    {
+        SetTextColor(hdc, RGB(255,255,255));
+        DrawTextW(hdc, L"Log Off", -1, &lr2, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
+        DrawTextW(hdc, L"Shut Down", -1, &sr2, DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+    }
+    SelectObject(hdc, of2);
     DeleteObject(f2);
 
     if (theme) CloseThemeData(theme);
@@ -799,14 +877,22 @@ static LRESULT CALLBACK panel_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
     case WM_MOUSELEAVE:
-        if (hover_item != -1 || hover_footer != 0)
+        if (hover_item != -1 || hover_footer != 0 || pressed_footer != 0)
         {
             hover_item = -1;
             hover_footer = 0;
+            pressed_footer = 0;
             InvalidateRect(hwnd, NULL, FALSE);
         }
         tme_panel.cbSize = 0;
         return 0;
+    case WM_LBUTTONDOWN:
+        {
+            POINT pt = { (short)LOWORD(lp), (short)HIWORD(lp) };
+            if (PtInRect(&rc_logoff, pt)) { pressed_footer = 1; InvalidateRect(hwnd, NULL, FALSE); }
+            else if (PtInRect(&rc_shutdown, pt)) { pressed_footer = 2; InvalidateRect(hwnd, NULL, FALSE); }
+            return 0;
+        }
     case WM_LBUTTONUP:
         {
             POINT pt = { (short)LOWORD(lp), (short)HIWORD(lp) };
@@ -971,6 +1057,9 @@ void do_startmenu(HWND hwnd)
     }
     panel_owner = hwnd;
     panel_clear_items();
+
+    if (!bmp_logoff_icon) bmp_logoff_icon = panel_icon_resource(-45);
+    if (!bmp_shutdown_icon) bmp_shutdown_icon = panel_icon_resource(-28);
 
     destroy_menus();
 
