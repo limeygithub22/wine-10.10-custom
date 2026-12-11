@@ -28,6 +28,9 @@
 #include "explorer_private.h"
 #include "resource.h"
 #include <stdlib.h>
+#include <uxtheme.h>
+#include <vssym32.h>
+static void show_classic_startmenu(HWND hwnd);
 
 WINE_DEFAULT_DEBUG_CHANNEL(explorer);
 
