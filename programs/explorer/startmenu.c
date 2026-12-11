@@ -798,8 +798,8 @@ static void panel_paint(HWND hwnd)
         HDC md = CreateCompatibleDC(hdc);
         SelectObject(md, bmp_logoff_icon);
         BITMAP bm; GetObjectW(bmp_logoff_icon, sizeof(bm), &bm);
-        int iy = rc_logoff.top + (rc_logoff.bottom - rc_logoff.top - 20) / 2;
-        StretchBlt(hdc, rc_logoff.left + 6, iy, 20, 20, md, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
+        int iy = rc_logoff.top + (rc_logoff.bottom - rc_logoff.top - 16) / 2;
+        StretchBlt(hdc, rc_logoff.left + 6, iy, 16, 16, md, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
         DeleteDC(md);
     }
     if (bmp_shutdown_icon)
@@ -807,8 +807,8 @@ static void panel_paint(HWND hwnd)
         HDC md = CreateCompatibleDC(hdc);
         SelectObject(md, bmp_shutdown_icon);
         BITMAP bm; GetObjectW(bmp_shutdown_icon, sizeof(bm), &bm);
-        int iy = rc_shutdown.top + (rc_shutdown.bottom - rc_shutdown.top - 20) / 2;
-        StretchBlt(hdc, rc_shutdown.right - 26, iy, 20, 20, md, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
+        int iy = rc_shutdown.top + (rc_shutdown.bottom - rc_shutdown.top - 16) / 2;
+        StretchBlt(hdc, rc_shutdown.left + 6, iy, 16, 16, md, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
         DeleteDC(md);
     }
 
@@ -817,20 +817,20 @@ static void panel_paint(HWND hwnd)
                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
                            DEFAULT_PITCH|FF_SWISS, L"Tahoma");
     HFONT of2 = SelectObject(hdc, f2);
-    RECT lr2 = rc_logoff; lr2.left += 30;
-    RECT sr2 = rc_shutdown; sr2.right -= 30;
+    RECT lr2 = rc_logoff; lr2.left += 28;
+    RECT sr2 = rc_shutdown; sr2.left += 28; sr2.right -= 4;
     if (theme)
     {
         DrawThemeText(theme, hdc, SPP_LOGOFFBUTTONS, stLogoff, L"Log Off", -1,
                       DT_LEFT|DT_VCENTER|DT_SINGLELINE, 0, &lr2);
         DrawThemeText(theme, hdc, SPP_LOGOFFBUTTONS, stShutdown, L"Shut Down", -1,
-                      DT_RIGHT|DT_VCENTER|DT_SINGLELINE, 0, &sr2);
+                      DT_LEFT|DT_VCENTER|DT_SINGLELINE, 0, &sr2);
     }
     else
     {
         SetTextColor(hdc, RGB(255,255,255));
         DrawTextW(hdc, L"Log Off", -1, &lr2, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
-        DrawTextW(hdc, L"Shut Down", -1, &sr2, DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+        DrawTextW(hdc, L"Shut Down", -1, &sr2, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
     }
     SelectObject(hdc, of2);
     DeleteObject(f2);
@@ -1109,8 +1109,9 @@ void do_startmenu(HWND hwnd)
     }
     int left_n = split + 1;
 
+    /* programs stack from the top of the left column */
     int y = header_h + 4;
-    for (i = 0; i < left_n; i++)
+    for (i = 0; i < split; i++)
     {
         panel_items[i].rect.left = 4;
         panel_items[i].rect.right = panel_left_w - 4;
@@ -1118,6 +1119,15 @@ void do_startmenu(HWND hwnd)
         panel_items[i].rect.bottom = y + 22;
         y += 22;
     }
+    /* "All Programs" pinned to the bottom of the left column (XP style) */
+    if (split >= 0 && split < panel_item_count)
+    {
+        panel_items[split].rect.left = 4;
+        panel_items[split].rect.right = panel_left_w - 4;
+        panel_items[split].rect.top = panel_height - footer_h - 26;
+        panel_items[split].rect.bottom = panel_height - footer_h - 4;
+    }
+    /* right column shortcuts stack from the top */
     y = header_h + 4;
     for (i = left_n; i < panel_item_count; i++)
     {
@@ -1134,7 +1144,7 @@ void do_startmenu(HWND hwnd)
     int yy = rc.top - panel_height;
     if (yy < 0) yy = 0;
     panel_hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"WineStartPanel",
-                                 L"Start", WS_POPUP | WS_BORDER,
+                                 L"Start", WS_POPUP,
                                  x, yy, panel_width, panel_height,
                                  hwnd, NULL, GetModuleHandleW(NULL), NULL);
     if (panel_hwnd)
