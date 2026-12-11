@@ -64,6 +64,30 @@ static void uxtheme_draw_menu_button(HTHEME theme, HWND hwnd, HDC hdc, enum NONC
     DrawThemeBackground(theme, hdc, part, state, &rect, NULL);
 }
 
+static void uxtheme_draw_caption_button(HTHEME theme, HWND hwnd, HDC hdc, enum NONCLIENT_BUTTON_TYPE type,
+                                       RECT rect, BOOL down, BOOL grayed)
+{
+    int part, state;
+
+    switch (type)
+    {
+    case CAPTION_CLOSE_BUTTON:   part = WP_CLOSEBUTTON;   break;
+    case CAPTION_MIN_BUTTON:     part = WP_MINBUTTON;     break;
+    case CAPTION_MAX_BUTTON:     part = WP_MAXBUTTON;     break;
+    case CAPTION_RESTORE_BUTTON: part = WP_RESTOREBUTTON; break;
+    case CAPTION_HELP_BUTTON:    part = WP_HELPBUTTON;    break;
+    default: return;
+    }
+
+    if (grayed) state = CBS_DISABLED;
+    else if (down) state = CBS_PUSHED;
+    else state = CBS_NORMAL;
+
+    if (IsThemeBackgroundPartiallyTransparent(theme, part, state))
+        DrawThemeParentBackground(hwnd, hdc, &rect);
+    DrawThemeBackground(theme, hdc, part, state, &rect, NULL);
+}
+
 void WINAPI UXTHEME_NonClientButtonDraw(HWND hwnd, HDC hdc, enum NONCLIENT_BUTTON_TYPE type,
                                         RECT rect, BOOL down, BOOL grayed)
 {
@@ -84,6 +108,13 @@ void WINAPI UXTHEME_NonClientButtonDraw(HWND hwnd, HDC hdc, enum NONCLIENT_BUTTO
     case MENU_RESTORE_BUTTON:
     case MENU_HELP_BUTTON:
         uxtheme_draw_menu_button(theme, hwnd, hdc, type, rect, down, grayed);
+        break;
+    case CAPTION_CLOSE_BUTTON:
+    case CAPTION_MIN_BUTTON:
+    case CAPTION_MAX_BUTTON:
+    case CAPTION_RESTORE_BUTTON:
+    case CAPTION_HELP_BUTTON:
+        uxtheme_draw_caption_button(theme, hwnd, hdc, type, rect, down, grayed);
         break;
     }
 

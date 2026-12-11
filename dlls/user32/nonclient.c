@@ -106,18 +106,23 @@ static void user_draw_mdi_button( HDC hdc, enum NONCLIENT_BUTTON_TYPE type, RECT
     switch (type)
     {
     case MENU_CLOSE_BUTTON:
+    case CAPTION_CLOSE_BUTTON:
         flags = DFCS_CAPTIONCLOSE;
         break;
     case MENU_MIN_BUTTON:
+    case CAPTION_MIN_BUTTON:
         flags = DFCS_CAPTIONMIN;
         break;
     case MENU_MAX_BUTTON:
+    case CAPTION_MAX_BUTTON:
         flags = DFCS_CAPTIONMAX;
         break;
     case MENU_RESTORE_BUTTON:
+    case CAPTION_RESTORE_BUTTON:
         flags = DFCS_CAPTIONRESTORE;
         break;
     case MENU_HELP_BUTTON:
+    case CAPTION_HELP_BUTTON:
         flags = DFCS_CAPTIONHELP;
         break;
     default:
@@ -148,6 +153,11 @@ void WINAPI USER_NonClientButtonDraw( HWND hwnd, HDC hdc, enum NONCLIENT_BUTTON_
     case MENU_MAX_BUTTON:
     case MENU_RESTORE_BUTTON:
     case MENU_HELP_BUTTON:
+    case CAPTION_CLOSE_BUTTON:
+    case CAPTION_MIN_BUTTON:
+    case CAPTION_MAX_BUTTON:
+    case CAPTION_RESTORE_BUTTON:
+    case CAPTION_HELP_BUTTON:
         user_draw_mdi_button( hdc, type, rect, down, grayed );
         return;
     }

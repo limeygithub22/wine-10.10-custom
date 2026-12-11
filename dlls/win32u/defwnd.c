@@ -1454,8 +1454,6 @@ static void draw_close_button( HWND hwnd, HDC hdc, BOOL down, BOOL grayed )
     RECT rect;
     DWORD style = get_window_long( hwnd, GWL_STYLE );
     DWORD ex_style = get_window_long( hwnd, GWL_EXSTYLE );
-    UINT flags = DFCS_CAPTIONCLOSE;
-
     get_inside_rect( hwnd, COORDS_WINDOW, &rect, style, ex_style );
 
     /* A tool window has a smaller Close button */
@@ -1480,22 +1478,17 @@ static void draw_close_button( HWND hwnd, HDC hdc, BOOL down, BOOL grayed )
         rect.right -= 2;
     }
 
-    if (down) flags |= DFCS_PUSHED;
-    if (grayed) flags |= DFCS_INACTIVE;
-    draw_frame_caption( hdc, &rect, flags );
+    draw_menu_button( hwnd, hdc, &rect, CAPTION_CLOSE_BUTTON, down, grayed );
 }
 
 static void draw_max_button( HWND hwnd, HDC hdc, BOOL down, BOOL grayed )
 {
     RECT rect;
-    UINT flags;
     DWORD style = get_window_long( hwnd, GWL_STYLE );
     DWORD ex_style = get_window_long( hwnd, GWL_EXSTYLE );
 
     /* never draw maximize box when window has WS_EX_TOOLWINDOW style */
     if (ex_style & WS_EX_TOOLWINDOW) return;
-
-    flags = (style & WS_MAXIMIZE) ? DFCS_CAPTIONRESTORE : DFCS_CAPTIONMAX;
 
     get_inside_rect( hwnd, COORDS_WINDOW, &rect, style, ex_style );
     if (style & WS_SYSMENU) rect.right -= get_system_metrics( SM_CXSIZE );
@@ -1503,24 +1496,19 @@ static void draw_max_button( HWND hwnd, HDC hdc, BOOL down, BOOL grayed )
     rect.bottom = rect.top + get_system_metrics( SM_CYSIZE ) - 2;
     rect.top += 2;
     rect.right -= 2;
-    if (down) flags |= DFCS_PUSHED;
-    if (grayed) flags |= DFCS_INACTIVE;
-    draw_frame_caption( hdc, &rect, flags );
+    draw_menu_button( hwnd, hdc, &rect, CAPTION_MAX_BUTTON, down, grayed );
 }
 
 static void draw_min_button( HWND hwnd, HDC hdc, BOOL down, BOOL grayed )
 {
     RECT rect;
-    UINT flags;
     DWORD style = get_window_long( hwnd, GWL_STYLE );
     DWORD ex_style = get_window_long( hwnd, GWL_EXSTYLE );
 
     /* never draw minimize box when window has WS_EX_TOOLWINDOW style */
     if (ex_style & WS_EX_TOOLWINDOW) return;
 
-    flags = (style & WS_MINIMIZE) ? DFCS_CAPTIONRESTORE : DFCS_CAPTIONMIN;
-
-    get_inside_rect( hwnd, COORDS_WINDOW, &rect, style, ex_style );
+        get_inside_rect( hwnd, COORDS_WINDOW, &rect, style, ex_style );
     if (style & WS_SYSMENU)
         rect.right -= get_system_metrics( SM_CXSIZE );
     if (style & (WS_MAXIMIZEBOX|WS_MINIMIZEBOX))
@@ -1529,9 +1517,8 @@ static void draw_min_button( HWND hwnd, HDC hdc, BOOL down, BOOL grayed )
     rect.bottom = rect.top + get_system_metrics( SM_CYSIZE ) - 2;
     rect.top += 2;
     rect.right -= 2;
-    if (down) flags |= DFCS_PUSHED;
-    if (grayed) flags |= DFCS_INACTIVE;
-    draw_frame_caption( hdc, &rect, flags );
+
+    draw_menu_button( hwnd, hdc, &rect, CAPTION_MIN_BUTTON, down, grayed );
 }
 
 /* Ask uxtheme to draw the caption bar with the active visual style. */
