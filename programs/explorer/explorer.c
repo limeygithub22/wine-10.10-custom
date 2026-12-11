@@ -939,6 +939,9 @@ int WINAPI wWinMain(HINSTANCE hinstance,
         ERR( "Could not initialize Comctl\n" );
         ExitProcess(EXIT_FAILURE);
     }
+    /* Load uxtheme early so its user api hook is installed before any window is created.
+       Without this the shell draws classic window captions even when a theme is active. */
+    LoadLibraryW( L"uxtheme.dll" );
     register_explorer_window_class();
     make_explorer_window(&parameters);
     return 0;
