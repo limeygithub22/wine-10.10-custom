@@ -1015,7 +1015,7 @@ static void paint_taskbar_button( const DRAWITEMSTRUCT *dis )
         /* The Start button uses its own themed class. */
         theme = OpenThemeData( NULL, L"Start::Button" );
         part = 0;
-        state = 1;
+        state = (dis->itemState & ODS_SELECTED) ? 3 : 1;
     }
 
     if (theme)
@@ -1046,19 +1046,27 @@ static void paint_taskbar_button( const DRAWITEMSTRUCT *dis )
     else /* start button */
     {
         POINT point;
+        RECT textRect = rect;
+        int iconX = rect.left + 2;
 
-        point.x = rect.left + 2;
+        if (theme)
+        {
+            MARGINS cm;
+            if (SUCCEEDED( GetThemeMargins( theme, dis->hDC, part, state, TMT_CONTENTMARGINS, &rect, &cm ) ))
+                iconX = rect.left + cm.cxLeftWidth;
+        }
+        point.x = iconX;
         point.y = (rect.bottom + rect.top - 16) / 2;
         DrawIconEx( dis->hDC, point.x, point.y, start_icon, 16, 16, 0, 0, DI_NORMAL );
-        rect.left = point.x + 16;
+        textRect.left = point.x + 16 + 4;
         if (theme)
         {
             DrawThemeText( theme, dis->hDC, part, state, start_label, -1,
-                           DT_LEFT | DT_VCENTER | DT_SINGLELINE, 0, &rect );
+                           DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, 0, &textRect );
         }
         else
         {
-            DrawCaptionTempW( 0, dis->hDC, &rect, 0, 0, start_label, flags | DC_INBUTTON );
+            DrawCaptionTempW( 0, dis->hDC, &textRect, 0, 0, start_label, flags | DC_INBUTTON );
         }
     }
     if (theme) CloseThemeData( theme );
@@ -1140,12 +1148,45 @@ static void do_show_systray(void)
     SelectObject( hdc, font );
     GetTextExtentPointA( hdc, "abcdefghijklmnopqrstuvwxyz", 26, &size );
     taskbar_button_width = size.cx;
-    GetTextExtentPointW( hdc, start_label, lstrlenW(start_label), &size );
-    /* add some margins (FIXME) */
-    size.cx += 12 + GetSystemMetrics( SM_CXSMICON );
-    size.cy += 4;
-    ReleaseDC( 0, hdc );
     DeleteObject( font );
+
+    /* Measure the Start button using the themed font and part size so it is
+       wide enough for the Zune Start button image (avoids degenerate slicing). */
+    {
+        HTHEME theme = OpenThemeData( NULL, L"Start::Button" );
+        HFONT sfont;
+        SIZE tsize = {0, 0};
+        SIZE psize = {0, 0};
+        int iconCx = GetSystemMetrics( SM_CXSMICON );
+
+        if (theme && SUCCEEDED( GetThemeFont( theme, hdc, 0, 1, TMT_FONT, &ncm.lfCaptionFont ) ))
+            sfont = CreateFontIndirectW( &ncm.lfCaptionFont );
+        else
+            sfont = CreateFontIndirectW( &ncm.lfCaptionFont );
+        /* fall back to caption font if theme font unavailable */
+        if (!sfont) sfont = CreateFontIndirectW( &ncm.lfCaptionFont );
+
+        SelectObject( hdc, sfont );
+        GetTextExtentPointW( hdc, start_label, lstrlenW( start_label ), &tsize );
+        SelectObject( hdc, GetStockObject( DEFAULT_GUI_FONT ) );
+        DeleteObject( sfont );
+
+        if (theme)
+        {
+            GetThemePartSize( theme, hdc, 0, 1, NULL, TS_TRUE, &psize );
+            CloseThemeData( theme );
+        }
+
+        tsize.cx += 12 + iconCx;
+        tsize.cy += 4;
+        if (psize.cx > tsize.cx) tsize.cx = psize.cx;
+        if (psize.cy > tsize.cy) tsize.cy = psize.cy;
+
+        size.cx = tsize.cx;
+        size.cy = tsize.cy;
+    }
+
+    ReleaseDC( 0, hdc );
 
     tray_width = GetSystemMetrics( SM_CXSCREEN );
     tray_height = max( icon_cy, size.cy );
