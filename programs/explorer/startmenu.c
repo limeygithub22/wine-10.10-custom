@@ -692,7 +692,7 @@ static void panel_paint(HWND hwnd)
         {
             HDC md = CreateCompatibleDC(hdc);
             SelectObject(md, panel_items[i].icon);
-            BITMAP bm; GetObject(panel_items[i].icon, sizeof(bm), &bm);
+            BITMAP bm; GetObjectW(panel_items[i].icon, sizeof(bm), &bm);
             BitBlt(hdc, r.left+4, r.top+2, min(16,bm.bmWidth), min(16,bm.bmHeight), md, 0,0, SRCCOPY);
             DeleteDC(md);
         }
