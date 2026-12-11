@@ -576,7 +576,14 @@ static HWND panel_owner = NULL;
 static int panel_width = 390;
 static int panel_height = 470;
 static int panel_left_w = 195;
+static int header_h = 52;
+static int footer_h = 40;
 static BOOL panel_registered = FALSE;
+
+static int hover_item = -1;
+static int hover_footer = 0; /* 0 none, 1 logoff, 2 shutdown */
+static RECT rc_logoff, rc_shutdown;
+static TRACKMOUSEEVENT tme_panel;
 
 static void panel_add_item(const WCHAR* label, HBITMAP icon, int type,
                            struct menu_item* mi, int cmd)
@@ -597,11 +604,12 @@ static void panel_add_item(const WCHAR* label, HBITMAP icon, int type,
 
 static void panel_clear_items(void)
 {
-    /* icons are owned by menu_items / static; do not delete here */
     free(panel_items);
     panel_items = NULL;
     panel_item_count = 0;
     panel_item_cap = 0;
+    hover_item = -1;
+    hover_footer = 0;
 }
 
 static HBITMAP panel_icon_from_shell32(int index)
@@ -635,7 +643,6 @@ static void panel_collect_programs(struct menu_item* parent)
             mii.dwTypeData = buf;
             mii.cch++;
             GetMenuItemInfoW(m, i, TRUE, &mii);
-            /* retrieve item data */
             mii.fMask = MIIM_DATA;
             GetMenuItemInfoW(m, i, TRUE, &mii);
             it = (struct menu_item*)mii.dwItemData;
@@ -655,50 +662,71 @@ static void panel_paint(HWND hwnd)
     RECT rc;
     GetClientRect(hwnd, &rc);
 
-    HTHEME theme = OpenThemeData(hwnd, L"StartMenu");
-    if (theme && SUCCEEDED(DrawThemeBackground(theme, hdc, 1, 1, &rc, NULL)))
-    {
-        CloseThemeData(theme);
-    }
-    else
-    {
-        if (theme) CloseThemeData(theme);
-        /* classic fallback */
-        HBRUSH br = CreateSolidBrush(RGB(30, 50, 120));
-        FillRect(hdc, &rc, br);
-        DeleteObject(br);
-    }
+    HTHEME theme = OpenThemeData(hwnd, L"STARTPANEL");
 
-    /* header (user name) */
+    RECT hr = {0, 0, panel_width, header_h};
+    if (theme) DrawThemeBackground(theme, hdc, SPP_USERPANE, 0, &hr, NULL);
+    else { HBRUSH b=CreateSolidBrush(RGB(0,50,150)); FillRect(hdc,&hr,b); DeleteObject(b); }
+
+    RECT lr = {0, header_h, panel_left_w, panel_height - footer_h};
+    if (theme) DrawThemeBackground(theme, hdc, SPP_PROGLIST, 0, &lr, NULL);
+    else { HBRUSH b=CreateSolidBrush(RGB(240,240,240)); FillRect(hdc,&lr,b); DeleteObject(b); }
+
+    RECT rr = {panel_left_w, header_h, panel_width, panel_height - footer_h};
+    if (theme) DrawThemeBackground(theme, hdc, SPP_PLACESLIST, 0, &rr, NULL);
+    else { HBRUSH b=CreateSolidBrush(RGB(230,235,245)); FillRect(hdc,&rr,b); DeleteObject(b); }
+
+    RECT vr = {panel_left_w - 2, header_h, panel_left_w + 2, panel_height - footer_h};
+    if (theme) DrawThemeBackground(theme, hdc, SPP_PLACESLISTSEPARATOR, 0, &vr, NULL);
+
+    RECT fr = {0, panel_height - footer_h, panel_width, panel_height};
+    if (theme) DrawThemeBackground(theme, hdc, SPP_LOGOFF, 0, &fr, NULL);
+    else { HBRUSH b=CreateSolidBrush(RGB(40,80,180)); FillRect(hdc,&fr,b); DeleteObject(b); }
+
+    SetBkMode(hdc, TRANSPARENT);
+
     WCHAR username[256];
     DWORD un = 256;
     GetUserNameW(username, &un);
-    RECT hr = {0, 0, panel_left_w, 40};
-    SetBkMode(hdc, TRANSPARENT);
-    SetTextColor(hdc, RGB(255,255,255));
     HFONT hfont = CreateFontW(16,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
                               OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
                               DEFAULT_PITCH|FF_SWISS, L"Tahoma");
     SelectObject(hdc, hfont);
-    DrawTextW(hdc, username, -1, &hr, DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+    SetTextColor(hdc, RGB(255,255,255));
+    RECT htr = {12, 4, panel_width-12, header_h-4};
+    DrawTextW(hdc, username, -1, &htr, DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
     DeleteObject(hfont);
 
-    /* draw items */
     int i;
     for (i = 0; i < panel_item_count; i++)
     {
         RECT r = panel_items[i].rect;
+        if (i == hover_item && theme)
+        {
+            DrawThemeBackground(theme, hdc, SPP_OPENBOX, SPOB_HOT, &r, NULL);
+        }
+        else if (i == hover_item)
+        {
+            HBRUSH hb = CreateSolidBrush(RGB(180,200,240));
+            FillRect(hdc, &r, hb);
+            DeleteObject(hb);
+        }
+        if (panel_items[i].type == 1 && theme)
+        {
+            RECT sr = {r.left, r.top - 6, r.right, r.top - 2};
+            DrawThemeBackground(theme, hdc, SPP_PROGLISTSEPARATOR, 0, &sr, NULL);
+        }
         if (panel_items[i].icon)
         {
             HDC md = CreateCompatibleDC(hdc);
             SelectObject(md, panel_items[i].icon);
             BITMAP bm; GetObjectW(panel_items[i].icon, sizeof(bm), &bm);
-            BitBlt(hdc, r.left+4, r.top+2, min(16,bm.bmWidth), min(16,bm.bmHeight), md, 0,0, SRCCOPY);
+            BitBlt(hdc, r.left+4, r.top+3, min(16,bm.bmWidth), min(16,bm.bmHeight), md, 0,0, SRCCOPY);
             DeleteDC(md);
         }
-        RECT tr = r; tr.left += 24;
+        RECT tr = r; tr.left += 26;
         SetTextColor(hdc, RGB(0,0,0));
-        HFONT f = CreateFontW(12,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
+        HFONT f = CreateFontW(11,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
                               OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
                               DEFAULT_PITCH|FF_SWISS, L"Tahoma");
         SelectObject(hdc, f);
@@ -706,19 +734,30 @@ static void panel_paint(HWND hwnd)
         DeleteObject(f);
     }
 
-    /* footer */
-    RECT fr = {0, panel_height-30, panel_width, panel_height};
     SetTextColor(hdc, RGB(255,255,255));
     HFONT f2 = CreateFontW(12,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
                            DEFAULT_PITCH|FF_SWISS, L"Tahoma");
     SelectObject(hdc, f2);
-    RECT lr = {8, panel_height-26, 100, panel_height-6};
-    DrawTextW(hdc, L"Log Off", -1, &lr, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
-    RECT sr = {panel_width-110, panel_height-26, panel_width-8, panel_height-6};
-    DrawTextW(hdc, L"Shut Down", -1, &sr, DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+    rc_logoff.left = 8; rc_logoff.top = panel_height - footer_h + 6;
+    rc_logoff.right = 120; rc_logoff.bottom = panel_height - 6;
+    rc_shutdown.right = panel_width - 8; rc_shutdown.top = panel_height - footer_h + 6;
+    rc_shutdown.left = panel_width - 120; rc_shutdown.bottom = panel_height - 6;
+
+    if (theme)
+    {
+        DrawThemeBackground(theme, hdc, SPP_LOGOFFBUTTONS,
+            (hover_footer==1)?SPLS_HOT:SPLS_NORMAL, &rc_logoff, NULL);
+        DrawThemeBackground(theme, hdc, SPP_LOGOFFBUTTONS,
+            (hover_footer==2)?SPLS_HOT:SPLS_NORMAL, &rc_shutdown, NULL);
+    }
+    RECT lr2 = rc_logoff; InflateRect(&lr2, -6, -2);
+    DrawTextW(hdc, L"Log Off", -1, &lr2, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
+    RECT sr2 = rc_shutdown; InflateRect(&sr2, -6, -2);
+    DrawTextW(hdc, L"Shut Down", -1, &sr2, DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
     DeleteObject(f2);
 
+    if (theme) CloseThemeData(theme);
     EndPaint(hwnd, &ps);
 }
 
@@ -728,6 +767,45 @@ static LRESULT CALLBACK panel_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     {
     case WM_PAINT:
         panel_paint(hwnd);
+        return 0;
+    case WM_MOUSEMOVE:
+        {
+            POINT pt = { (short)LOWORD(lp), (short)HIWORD(lp) };
+            int new_hover = -1;
+            int new_footer = 0;
+            int i;
+            for (i = 0; i < panel_item_count; i++)
+            {
+                if (PtInRect(&panel_items[i].rect, pt)) { new_hover = i; break; }
+            }
+            if (new_hover == -1)
+            {
+                if (PtInRect(&rc_logoff, pt)) new_footer = 1;
+                else if (PtInRect(&rc_shutdown, pt)) new_footer = 2;
+            }
+            if (new_hover != hover_item || new_footer != hover_footer)
+            {
+                hover_item = new_hover;
+                hover_footer = new_footer;
+                InvalidateRect(hwnd, NULL, FALSE);
+            }
+            if (!tme_panel.cbSize)
+            {
+                tme_panel.cbSize = sizeof(tme_panel);
+                tme_panel.dwFlags = TME_LEAVE;
+                tme_panel.hwndTrack = hwnd;
+                TrackMouseEvent(&tme_panel);
+            }
+            return 0;
+        }
+    case WM_MOUSELEAVE:
+        if (hover_item != -1 || hover_footer != 0)
+        {
+            hover_item = -1;
+            hover_footer = 0;
+            InvalidateRect(hwnd, NULL, FALSE);
+        }
+        tme_panel.cbSize = 0;
         return 0;
     case WM_LBUTTONUP:
         {
@@ -756,7 +834,20 @@ static LRESULT CALLBACK panel_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     return 0;
                 }
             }
-            /* click outside items -> close */
+            if (PtInRect(&rc_logoff, pt))
+            {
+                DestroyWindow(hwnd);
+                panel_hwnd = NULL;
+                ExitWindowsEx(EWX_LOGOFF, 0);
+                return 0;
+            }
+            if (PtInRect(&rc_shutdown, pt))
+            {
+                DestroyWindow(hwnd);
+                panel_hwnd = NULL;
+                shut_down(panel_owner);
+                return 0;
+            }
             DestroyWindow(hwnd);
             panel_hwnd = NULL;
             return 0;
@@ -883,7 +974,6 @@ void do_startmenu(HWND hwnd)
 
     destroy_menus();
 
-    /* build classic menu for All Programs */
     root_menu.menuhandle = public_startmenu.menuhandle = user_startmenu.menuhandle = CreatePopupMenu();
     if (root_menu.menuhandle)
     {
@@ -904,57 +994,33 @@ void do_startmenu(HWND hwnd)
         panel_collect_programs(&public_startmenu);
     }
 
-    /* All Programs entry */
     panel_add_item(L"All Programs", panel_icon_from_shell32(513), 1, NULL, 0);
 
-    /* system folders on right (stored as left-column items too for simplicity; layout below) */
-    /* We'll place right-column items by offsetting x in rect assignment. */
-
-    /* assign rects */
-    int y = 44;
-    int i;
-    for (i = 0; i < panel_item_count; i++)
-    {
-        /* left column items until All Programs; right column after */
-    }
-    /* Simple layout: first half left, second half right */
-    int left_count = panel_item_count;
-    /* move system folders to right by creating separate right items */
-
-    /* Add right-column system folder entries */
-    struct { const WCHAR* label; int icon; } sysfolders[] = {
-        { L"My Documents", 5 },
-        { L"My Pictures", 5 },
-        { L"My Computer", 15 },
-        { L"Control Panel", 36 },
-        { L"Help and Support", 23 },
-        { L"Search", 22 },
-        { L"Run...", 0 },
+    struct { const WCHAR* label; int icon; int type; int cmd; } sysfolders[] = {
+        { L"My Documents", 5, 2, 0 },
+        { L"My Pictures", 5, 2, 0 },
+        { L"My Computer", 15, 2, 0 },
+        { L"Control Panel", 36, 2, 0 },
+        { L"Help and Support", 23, 2, 0 },
+        { L"Search", 22, 2, 0 },
+        { L"Run...", 0, 3, MENU_ID_RUN },
     };
     int ns = sizeof(sysfolders)/sizeof(sysfolders[0]);
+    int i;
     for (i = 0; i < ns; i++)
     {
         HBITMAP ic = panel_icon_from_shell32(sysfolders[i].icon);
-        int type = 2;
-        int cmd = 0;
-        if (!wcscmp(sysfolders[i].label, L"Run...")) { type = 3; cmd = MENU_ID_RUN; }
-        panel_add_item(sysfolders[i].label, ic, type, NULL, cmd);
+        panel_add_item(sysfolders[i].label, ic, sysfolders[i].type, NULL, sysfolders[i].cmd);
     }
 
-    /* Now assign rects: items before the All Programs? We'll split: 
-       left column = programs + All Programs; right column = system folders.
-       Identify split index = position of "All Programs" item. */
     int split = 0;
     for (i = 0; i < panel_item_count; i++)
     {
         if (panel_items[i].type == 1) { split = i; break; }
     }
-    /* left items: 0..split (programs before allprograms) + allprograms at end of left */
-    /* Actually programs are 0..split-1, allprograms at split, then system folders split+1..end */
     int left_n = split + 1;
-    int right_n = panel_item_count - left_n;
 
-    y = 44;
+    int y = header_h + 4;
     for (i = 0; i < left_n; i++)
     {
         panel_items[i].rect.left = 4;
@@ -963,7 +1029,7 @@ void do_startmenu(HWND hwnd)
         panel_items[i].rect.bottom = y + 22;
         y += 22;
     }
-    y = 44;
+    y = header_h + 4;
     for (i = left_n; i < panel_item_count; i++)
     {
         panel_items[i].rect.left = panel_left_w + 4;
@@ -972,8 +1038,6 @@ void do_startmenu(HWND hwnd)
         panel_items[i].rect.bottom = y + 22;
         y += 22;
     }
-
-    /* footer items (Log Off / Shut Down) handled in paint; add invisible? skip */
 
     panel_register_class();
     GetWindowRect(hwnd, &rc);
