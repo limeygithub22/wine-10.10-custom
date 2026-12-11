@@ -995,15 +995,32 @@ static void paint_taskbar_button( const DRAWITEMSTRUCT *dis )
     RECT rect;
     UINT flags = DC_TEXT;
     struct taskbar_button *win = find_taskbar_button( LongToHandle( dis->CtlID ));
-    HTHEME theme;
-    int state = (dis->itemState & ODS_SELECTED) ? PBS_PRESSED : PBS_NORMAL;
+    HTHEME theme = NULL;
+    int part = 0;
+    int state = 0;
 
     if (!win) return;
     GetClientRect( dis->hwndItem, &rect );
-    theme = OpenThemeData( dis->hwndItem, L"Button" );
+
+    if (win->hwnd)
+    {
+        /* Application buttons use the themed taskbar toolbar button. */
+        theme = OpenThemeData( NULL, L"TaskBar::Toolbar" );
+        part = TP_BUTTON;
+        state = (dis->itemState & ODS_SELECTED) ? TS_PRESSED :
+                (win->active ? TS_CHECKED : TS_NORMAL);
+    }
+    else
+    {
+        /* The Start button uses its own themed class. */
+        theme = OpenThemeData( NULL, L"Start::Button" );
+        part = 0;
+        state = 1;
+    }
+
     if (theme)
     {
-        DrawThemeBackground( theme, dis->hDC, BP_PUSHBUTTON, state, &rect, NULL );
+        DrawThemeBackground( theme, dis->hDC, part, state, &rect, NULL );
     }
     else
     {
@@ -1018,7 +1035,7 @@ static void paint_taskbar_button( const DRAWITEMSTRUCT *dis )
         if (theme)
         {
             RECT tr = rect;
-            DrawThemeText( theme, dis->hDC, BP_PUSHBUTTON, state, title, -1,
+            DrawThemeText( theme, dis->hDC, part, state, title, -1,
                            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS, 0, &tr );
         }
         else
@@ -1036,7 +1053,7 @@ static void paint_taskbar_button( const DRAWITEMSTRUCT *dis )
         rect.left = point.x + 16;
         if (theme)
         {
-            DrawThemeText( theme, dis->hDC, BP_PUSHBUTTON, state, start_label, -1,
+            DrawThemeText( theme, dis->hDC, part, state, start_label, -1,
                            DT_LEFT | DT_VCENTER | DT_SINGLELINE, 0, &rect );
         }
         else
