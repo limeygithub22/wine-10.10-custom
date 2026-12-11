@@ -184,28 +184,55 @@ static BOOL shell_folder_is_empty(IShellFolder* folder)
     return TRUE;
 }
 
-static HBITMAP icon_to_bitmap(HICON hicon) 
+static HBITMAP icon_to_bitmap(HICON hicon)
 {
     ICONINFO iconInfo;
     BITMAP bitmapInfo;
     HBITMAP hbitmap;
-    HBITMAP hOldBitmap;
     HDC hdc = NULL;
-    RECT rect;
+    BITMAPINFO bmi;
+    void* bits = NULL;
 
-    GetIconInfo(hicon, &iconInfo);
-    GetObjectW(iconInfo.hbmColor, sizeof(BITMAP), &bitmapInfo);
+    if (!GetIconInfo(hicon, &iconInfo))
+    {
+        DestroyIcon(hicon);
+        return NULL;
+    }
+
+    if (iconInfo.hbmColor)
+        GetObjectW(iconInfo.hbmColor, sizeof(BITMAP), &bitmapInfo);
+    else if (iconInfo.hbmMask)
+        GetObjectW(iconInfo.hbmMask, sizeof(BITMAP), &bitmapInfo);
+    else
+    {
+        DeleteObject(iconInfo.hbmColor);
+        DeleteObject(iconInfo.hbmMask);
+        DestroyIcon(hicon);
+        return NULL;
+    }
+
+    ZeroMemory(&bmi, sizeof(bmi));
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = bitmapInfo.bmWidth;
+    bmi.bmiHeader.biHeight = -bitmapInfo.bmHeight;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+
+    hdc = GetDC(NULL);
+    hbitmap = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+    ReleaseDC(NULL, hdc);
+
+    if (hbitmap && bits)
+        ZeroMemory(bits, bitmapInfo.bmWidth * bitmapInfo.bmHeight * 4);
 
     hdc = CreateCompatibleDC(NULL);
-    hbitmap = CreateBitmap(bitmapInfo.bmWidth, bitmapInfo.bmHeight, 1, 32, NULL);
-    hOldBitmap = SelectObject(hdc, hbitmap);
-
-    SetRect(&rect, 0, 0, bitmapInfo.bmWidth, bitmapInfo.bmHeight);
-    FillRect(hdc, &rect, (HBRUSH)(COLOR_MENU + 1));
-    DrawIconEx(hdc, 0, 0, hicon, bitmapInfo.bmWidth, bitmapInfo.bmHeight, 0, 0, DI_NORMAL);
-
-    SelectObject(hdc, hOldBitmap);
+    if (hbitmap) SelectObject(hdc, hbitmap);
+    DrawIconEx(hdc, 0, 0, hicon, bitmapInfo.bmWidth, bitmapInfo.bmHeight, 0, NULL, DI_NORMAL);
     DeleteDC(hdc);
+
+    if (iconInfo.hbmColor) DeleteObject(iconInfo.hbmColor);
+    if (iconInfo.hbmMask) DeleteObject(iconInfo.hbmMask);
     DestroyIcon(hicon);
     return hbitmap;
 }
@@ -585,8 +612,8 @@ static int hover_footer = 0; /* 0 none, 1 logoff, 2 shutdown */
 static int pressed_footer = 0; /* 0 none, 1 logoff, 2 shutdown */
 static RECT rc_logoff, rc_shutdown;
 static TRACKMOUSEEVENT tme_panel;
-static HBITMAP bmp_logoff_icon = NULL;
-static HBITMAP bmp_shutdown_icon = NULL;
+static HICON icon_logoff = NULL;
+static HICON icon_shutdown = NULL;
 
 static void panel_add_item(const WCHAR* label, HBITMAP icon, int type,
                            struct menu_item* mi, int cmd)
@@ -630,6 +657,13 @@ static HBITMAP panel_icon_resource(int resId)
     ExtractIconExA("shell32.dll", resId, NULL, &hicon, 1);
     if (!hicon) return NULL;
     return icon_to_bitmap(hicon);
+}
+
+static HICON panel_icon_handle(int resId)
+{
+    HICON hicon = NULL;
+    ExtractIconExA("shell32.dll", resId, NULL, &hicon, 1);
+    return hicon;
 }
 
 static void panel_collect_programs(struct menu_item* parent)
@@ -793,23 +827,15 @@ static void panel_paint(HWND hwnd)
     }
 
     /* footer icons */
-    if (bmp_logoff_icon)
+    if (icon_logoff)
     {
-        HDC md = CreateCompatibleDC(hdc);
-        SelectObject(md, bmp_logoff_icon);
-        BITMAP bm; GetObjectW(bmp_logoff_icon, sizeof(bm), &bm);
         int iy = rc_logoff.top + (rc_logoff.bottom - rc_logoff.top - 16) / 2;
-        StretchBlt(hdc, rc_logoff.left + 6, iy, 16, 16, md, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
-        DeleteDC(md);
+        DrawIconEx(hdc, rc_logoff.left + 6, iy, icon_logoff, 16, 16, 0, NULL, DI_NORMAL);
     }
-    if (bmp_shutdown_icon)
+    if (icon_shutdown)
     {
-        HDC md = CreateCompatibleDC(hdc);
-        SelectObject(md, bmp_shutdown_icon);
-        BITMAP bm; GetObjectW(bmp_shutdown_icon, sizeof(bm), &bm);
         int iy = rc_shutdown.top + (rc_shutdown.bottom - rc_shutdown.top - 16) / 2;
-        StretchBlt(hdc, rc_shutdown.left + 6, iy, 16, 16, md, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
-        DeleteDC(md);
+        DrawIconEx(hdc, rc_shutdown.left + 6, iy, icon_shutdown, 16, 16, 0, NULL, DI_NORMAL);
     }
 
     /* footer text */
@@ -1058,8 +1084,8 @@ void do_startmenu(HWND hwnd)
     panel_owner = hwnd;
     panel_clear_items();
 
-    if (!bmp_logoff_icon) bmp_logoff_icon = panel_icon_resource(-45);
-    if (!bmp_shutdown_icon) bmp_shutdown_icon = panel_icon_resource(-28);
+    if (!icon_logoff) icon_logoff = panel_icon_handle(-45);
+    if (!icon_shutdown) icon_shutdown = panel_icon_handle(-28);
 
     destroy_menus();
 
