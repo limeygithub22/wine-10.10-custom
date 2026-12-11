@@ -1,18 +1,13 @@
-name: Build wine (aarch64, Winlator)
+name: Build wine (x86_64, Winlator)
 
 on:
   push:
     branches: [ "zune-frames" ]
   workflow_dispatch:
 
-env:
-  LLVM_MINGW: llvm-mingw-20261202-ucrt-ubuntu-22.04-aarch64
-  ROOTFS_LD: /data/data/com.winlator/files/imagefs/usr/lib/ld-linux-aarch64.so.1
-  ROOTFS_LIB: /data/data/com.winlator/files/imagefs/usr/lib
-
 jobs:
   build:
-    runs-on: ubuntu-22.04-arm
+    runs-on: ubuntu-22.04
     timeout-minutes: 330
 
     steps:
@@ -25,17 +20,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential bison flex pkg-config \
+            gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 \
             libfreetype-dev libfontconfig1-dev libx11-dev libxext-dev \
             libxrender-dev libxrandr-dev libxi-dev libxcursor-dev libxfixes-dev \
             libxinerama-dev libxxf86vm-dev libvulkan-dev libgnutls28-dev \
             libpulse-dev libasound2-dev libsdl2-dev zstd xz-utils
-
-      - name: Install llvm-mingw
-        run: |
-          curl -fsSL -o /tmp/llvm-mingw.tar.xz \
-            "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/${LLVM_MINGW}.tar.xz"
-          tar -xf /tmp/llvm-mingw.tar.xz -C /opt
-          echo "/opt/${LLVM_MINGW}/bin" >> "$GITHUB_PATH"
 
       - name: Configure
         run: |
@@ -43,8 +32,8 @@ jobs:
           cd build
           ../configure \
             --prefix=/tmp/wine_build \
-            --with-mingw=clang \
-            --enable-archs=aarch64,i386,x86_64 \
+            --with-mingw \
+            --enable-archs=i386,x86_64 \
             --disable-tests \
             --without-capi --without-coreaudio --without-cups --without-gphoto \
             --without-oss --without-pcap --without-pcsclite \
@@ -59,24 +48,34 @@ jobs:
       - name: Install
         run: make -C build install
 
-      - name: Point the binaries at the Winlator rootfs
+      - name: Strip the binaries
         run: |
-          sudo apt-get install -y patchelf
-          find /tmp/wine_build -type f \( -name '*.so*' -o -perm -u+x \) | while read -r f; do
-            file -b "$f" | grep -q ELF || continue
-            patchelf --set-interpreter "${ROOTFS_LD}" --set-rpath "${ROOTFS_LIB}" "$f" 2>/dev/null || \
-              patchelf --set-rpath "${ROOTFS_LIB}" "$f" 2>/dev/null || true
-            strip --strip-unneeded "$f" 2>/dev/null || true
+          cd /tmp/wine_build
+          find . -type f \( -name '*.so*' -o -perm -u+x \) -print0 | while IFS= read -r -d '' f; do
+            file -b "$f" | grep -q ELF && strip --strip-unneeded "$f" 2>/dev/null || true
           done
+          find lib/wine/x86_64-windows lib/wine/i386-windows -type f -name '*.dll' -print0 | \
+            xargs -0 -r x86_64-w64-mingw32-strip --strip-unneeded 2>/dev/null || true
+          find lib/wine/x86_64-windows lib/wine/i386-windows -type f -name '*.exe' -print0 | \
+            xargs -0 -r x86_64-w64-mingw32-strip --strip-unneeded 2>/dev/null || true
+
+      - name: Keep only what the app runs
+        run: |
+          cd /tmp/wine_build
+          rm -rf include
+          rm -rf share/man share/doc share/applications share/icons 2>/dev/null || true
+          find lib/wine -type f \( -name '*.a' -o -name '*.h' -o -name '*.idl' \) -delete
+          rm -f bin/winebuild bin/winegcc bin/wineg++ bin/widl bin/wmc bin/wrc \
+                bin/winedump bin/winecpp bin/winegcc bin/winemaker bin/function_grep.pl 2>/dev/null || true
 
       - name: Package
         run: |
           cd /tmp/wine_build
-          tar -cJf /tmp/wine-10.10-aarch64.tar.xz .
+          tar -cJf /tmp/wine-10.10-x86_64.tar.xz .
 
       - name: Upload the package
         uses: actions/upload-artifact@v4
         with:
-          name: wine-10.10-aarch64
-          path: /tmp/wine-10.10-aarch64.tar.xz
+          name: wine-10.10-x86_64
+          path: /tmp/wine-10.10-x86_64.tar.xz
           compression-level: 0
