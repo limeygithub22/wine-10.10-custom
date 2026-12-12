@@ -2305,6 +2305,8 @@ HKLM,SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x86,"Version",2,"14.42.344
 11,,calc.exe
 10,,xptour.exe
 11,,xptour.exe
+10,,charmap.exe
+11,,charmap.exe
 11,,explorer.exe
 11,,iexplore.exe
 11,,notepad.exe
