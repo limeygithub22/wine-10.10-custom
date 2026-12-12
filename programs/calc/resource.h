@@ -11,6 +11,7 @@
 #define __WINE_CALC_RESOURCE_H
 
 #include <windef.h>
+#include <winuser.h>
 
 #define IDD_CALC      100
 
