@@ -1,0 +1,8 @@
+MODULE    = xptour.exe
+IMPORTS   = user32 gdi32
+
+EXTRADLLFLAGS = -mwindows
+
+SOURCES = \
+	xptour.rc \
+	tour.c
