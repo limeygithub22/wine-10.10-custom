@@ -1,0 +1,8 @@
+MODULE    = charmap.exe
+IMPORTS   = user32 gdi32 comdlg32
+
+EXTRADLLFLAGS = -mwindows
+
+SOURCES = \
+	charmap.rc \
+	charmap.c

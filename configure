@@ -22171,6 +22171,7 @@ wine_fn_config_makefile programs/attrib enable_attrib
 wine_fn_config_makefile programs/cabarc enable_cabarc
 wine_fn_config_makefile programs/cacls enable_cacls
 wine_fn_config_makefile programs/calc enable_calc
+wine_fn_config_makefile programs/charmap enable_charmap
 wine_fn_config_makefile programs/xptour enable_xptour
 wine_fn_config_makefile programs/certutil enable_certutil
 wine_fn_config_makefile programs/chcp.com enable_chcp_com

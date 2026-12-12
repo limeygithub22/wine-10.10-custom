@@ -1,0 +1,34 @@
+/*
+ * Character Map resources
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ */
+
+#include "resource.h"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_DEFAULT
+
+IDD_CHARMAP DIALOG 0, 0, 420, 238
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "Character Map"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "Font:",         -1,            6,  7,  22, 10
+    COMBOBOX        IDC_FONT,                      30,  4, 260, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "Change Font...", IDC_CHANGEFONT, 348, 4,  66, 14
+
+    CONTROL         "",             IDC_GRID, "Static", WS_BORDER | SS_NOTIFY | WS_TABSTOP, 6, 22, 408, 110
+
+    LTEXT           "Characters to copy:", -1,       6, 138, 90, 10
+    EDITTEXT        IDC_COPYBOX,                    6, 150, 300, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Select",       IDC_SELECT,   312, 150, 32, 14
+    PUSHBUTTON      "Copy",         IDC_COPY,     348, 150, 32, 14
+    PUSHBUTTON      "Clear",        IDC_CLEAR,    384, 150, 30, 14
+
+    LTEXT           "",             IDC_STATUS,     6, 172, 300, 10
+
+    DEFPUSHBUTTON   "Close",        IDCANCEL,     348, 196, 66, 14
+}
