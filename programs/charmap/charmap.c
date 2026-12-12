@@ -19,6 +19,7 @@
  */
 
 #include <windows.h>
+#include <commdlg.h>
 #include <string.h>
 
 #include "resource.h"
