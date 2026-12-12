@@ -48,19 +48,25 @@ static void set_display_text( const WCHAR *text )
     SetDlgItemTextW( hwnd_main, IDC_MEM, memory_value != 0.0 ? L"M" : L"" );
 }
 
+static void copy_text( WCHAR *dst, const WCHAR *src, size_t count )
+{
+    size_t i;
+
+    for (i = 0; i + 1 < count && src[i]; i++) dst[i] = src[i];
+    dst[i] = 0;
+}
+
 static void format_value( double value, WCHAR *buffer, size_t len )
 {
     WCHAR tmp[80];
 
     if (!isfinite( value ))
     {
-        wcsncpy( buffer, L"Overflow", len - 1 );
-        buffer[len - 1] = 0;
+        copy_text( buffer, L"Overflow", len );
         return;
     }
     swprintf( tmp, 80, L"%.15g", value );
-    wcsncpy( buffer, tmp, len - 1 );
-    buffer[len - 1] = 0;
+    copy_text( buffer, tmp, len );
 }
 
 static void update_display(void)
@@ -71,9 +77,8 @@ static void update_display(void)
 
     if (typing)
     {
-        if (entry[0]) wcsncpy( buffer, entry, 79 );
-        else wcsncpy( buffer, L"0", 79 );
-        buffer[79] = 0;
+        if (entry[0]) copy_text( buffer, entry, 80 );
+        else copy_text( buffer, L"0", 80 );
         set_display_text( buffer );
     }
     else
@@ -382,9 +387,8 @@ static void do_copy(void)
 
     if (error_state) return;
 
-    if (typing) wcsncpy( text, entry, 79 );
+    if (typing) copy_text( text, entry, 80 );
     else format_value( current, text, 80 );
-    text[79] = 0;
 
     if (!OpenClipboard( hwnd_main )) return;
 
