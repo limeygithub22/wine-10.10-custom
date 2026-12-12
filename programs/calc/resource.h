@@ -10,6 +10,8 @@
 #ifndef __WINE_CALC_RESOURCE_H
 #define __WINE_CALC_RESOURCE_H
 
+#include <windef.h>
+
 #define IDD_CALC      100
 
 #define IDC_DISPLAY   1000
