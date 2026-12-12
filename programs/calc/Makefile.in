@@ -1,0 +1,8 @@
+MODULE    = calc.exe
+IMPORTS   = user32 gdi32
+
+EXTRADLLFLAGS = -mwindows
+
+SOURCES = \
+	calc.rc \
+	main.c

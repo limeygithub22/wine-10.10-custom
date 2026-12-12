@@ -1,0 +1,53 @@
+/*
+ * Calculator resources
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ */
+
+#include "resource.h"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_DEFAULT
+
+IDD_CALC DIALOG 0, 0, 169, 118
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "Calculator"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "",              IDC_MEM,     4,  4,  11, 14
+    RTEXT           "0",             IDC_DISPLAY, 16, 4, 149, 14, SS_SUNKEN
+
+    PUSHBUTTON      "Backspace",     IDC_BACK,   31, 20,  53, 18
+    PUSHBUTTON      "CE",            IDC_CE,     85, 20,  26, 18
+    PUSHBUTTON      "C",             IDC_C,     112, 20,  26, 18
+
+    PUSHBUTTON      "MC",            IDC_MC,     4, 39,  26, 18
+    PUSHBUTTON      "7",             IDC_N7,    31, 39,  26, 18
+    PUSHBUTTON      "8",             IDC_N8,    58, 39,  26, 18
+    PUSHBUTTON      "9",             IDC_N9,    85, 39,  26, 18
+    PUSHBUTTON      "/",             IDC_DIV,  112, 39,  26, 18
+    PUSHBUTTON      "sqrt",          IDC_SQRT, 139, 39,  26, 18
+
+    PUSHBUTTON      "MR",            IDC_MR,     4, 58,  26, 18
+    PUSHBUTTON      "4",             IDC_N4,    31, 58,  26, 18
+    PUSHBUTTON      "5",             IDC_N5,    58, 58,  26, 18
+    PUSHBUTTON      "6",             IDC_N6,    85, 58,  26, 18
+    PUSHBUTTON      "*",             IDC_MUL,  112, 58,  26, 18
+    PUSHBUTTON      "%",             IDC_PERCENT,139,58, 26, 18
+
+    PUSHBUTTON      "MS",            IDC_MS,     4, 77,  26, 18
+    PUSHBUTTON      "1",             IDC_N1,    31, 77,  26, 18
+    PUSHBUTTON      "2",             IDC_N2,    58, 77,  26, 18
+    PUSHBUTTON      "3",             IDC_N3,    85, 77,  26, 18
+    PUSHBUTTON      "-",             IDC_SUB,  112, 77,  26, 18
+    PUSHBUTTON      "1/x",           IDC_INV,  139, 77,  26, 18
+
+    PUSHBUTTON      "M+",            IDC_MPLUS,  4, 96,  26, 18
+    PUSHBUTTON      "0",             IDC_N0,    31, 96,  26, 18
+    PUSHBUTTON      "+/-",           IDC_NEG,   58, 96,  26, 18
+    PUSHBUTTON      ".",             IDC_DOT,   85, 96,  26, 18
+    PUSHBUTTON      "+",             IDC_ADD,  112, 96,  26, 18
+    PUSHBUTTON      "=",             IDC_EQ,   139, 96,  26, 18
+}
